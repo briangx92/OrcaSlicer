@@ -1,5 +1,5 @@
 # Fork-only workflow: builds the Windows installer and portable zip for this
-# fork's change (sliced results in metric while Units = Imperial) and attaches
+# fork's change (filament weight in grams while Units = Imperial) and attaches
 # them to a pre-release in this repository.
 name: Build Windows (fork)
 
@@ -96,7 +96,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           prerelease: true
           body: |
-            Snapmaker Orca ${{ env.ver }} with one change: with Units set to Imperial, sizes and scaling stay in inches, but filament used after slicing is shown in meters and grams.
+            Snapmaker Orca ${{ env.ver }} with one change: with Units set to Imperial, sizes and scaling stay in inches, but filament weight after slicing is shown in grams instead of ounces.
             Unsigned build from this fork's GitHub Actions.
           files: |
             build/Snapmaker_Orca*.exe
