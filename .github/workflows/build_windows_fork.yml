@@ -36,9 +36,9 @@ jobs:
           $v = (Select-String -Path version.inc -Pattern 'set\(Snapmaker_VERSION "(.*?)"\)').Matches[0].Groups[1].Value
           "ver=V$v" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
 
-      - name: Cache deps
+      - name: Restore deps cache
         id: deps
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/deps/build/OrcaSlicer_dep
           key: windows-2022-fork-deps-${{ hashFiles('deps/**') }}
@@ -50,6 +50,13 @@ jobs:
           choco install strawberryperl -y
           .\build_release_vs2022.bat deps
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Save deps cache
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/deps/build/OrcaSlicer_dep
+          key: windows-2022-fork-deps-${{ hashFiles('deps/**') }}
 
       - name: Install NSIS
         shell: pwsh
@@ -63,7 +70,7 @@ jobs:
         run: |
           .\build_release_vs2022.bat slicer
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path build\src\Release\Snapmaker_Orca.exe)) { Write-Error "Snapmaker_Orca.exe was not built"; exit 1 }
+          if (-not (Test-Path build\Snapmaker_Orca\snapmaker-orca.exe)) { Write-Error "snapmaker-orca.exe was not built"; exit 1 }
 
       - name: Create installer
         working-directory: ${{ github.workspace }}/build
