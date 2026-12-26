@@ -4540,7 +4540,7 @@ void GCodeViewer::render_all_plates_stats(const std::vector<const GCodeProcessor
         filament_colors[i] = adjust_color_for_rendering(filament_colors[i]);
     }
 
-    bool imperial_units = wxGetApp().app_config->get("use_inches") == "1";
+    bool imperial_units = false; // Fork: sliced results always in metric (m, g), even with Imperial units on
     float window_padding = 4.0f * m_scale;
     const float icon_size = ImGui::GetTextLineHeight() * 0.7;
     std::map<std::string, float> offsets;
@@ -4945,7 +4945,7 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
     //const float percent_bar_size = 2.0f * ImGui::GetTextLineHeight();
     const float percent_bar_size = 0;
 
-    bool imperial_units = wxGetApp().app_config->get("use_inches") == "1";
+    bool imperial_units = false; // Fork: sliced results always in metric (m, g), even with Imperial units on
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
     ImVec2 pos_rect = ImGui::GetCursorScreenPos();
     float window_padding = 4.0f * m_scale;
@@ -6189,7 +6189,7 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
         imgui.text(total_filament_str + ":");
         ImGui::SameLine(max_len);
         //BBS: use current plater's print statistics
-        bool imperial_units = wxGetApp().app_config->get("use_inches") == "1";
+        bool imperial_units = false; // Fork: sliced results always in metric (m, g), even with Imperial units on
         char buf[64];
         ::sprintf(buf, imperial_units ? "%.2f in" : "%.2f m", ps.total_used_filament / koef);
         imgui.text(buf);

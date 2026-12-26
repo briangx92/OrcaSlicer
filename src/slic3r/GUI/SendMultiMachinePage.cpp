@@ -1496,7 +1496,7 @@ void SendMultiMachinePage::set_default_normal(const ThumbnailData& data)
     }
 
     char weight[64];
-    if (wxGetApp().app_config->get("use_inches") == "1") {
+    if (false) { // Fork: filament weight always in grams
         ::sprintf(weight, "  %.2f oz", aprint_stats.total_weight * 0.035274);
     }
     else {
