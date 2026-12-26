@@ -1,0 +1,103 @@
+# Fork-only workflow: builds the Windows installer and portable zip for this
+# fork's change (sliced results in metric while Units = Imperial) and attaches
+# them to a pre-release in this repository.
+name: Build Windows (fork)
+
+on:
+  push:
+    branches: [metric-sliced-results]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - uses: lukka/get-cmake@latest
+        with:
+          cmakeVersion: "~3.28.0"
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path version.inc -Pattern 'set\(Snapmaker_VERSION "(.*?)"\)').Matches[0].Groups[1].Value
+          "ver=V$v" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
+
+      - name: Cache deps
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/deps/build/OrcaSlicer_dep
+          key: windows-2022-fork-deps-${{ hashFiles('deps/**') }}
+
+      - name: Build deps
+        if: steps.deps.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          choco install strawberryperl -y
+          .\build_release_vs2022.bat deps
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install NSIS
+        shell: pwsh
+        run: choco install nsis -y
+
+      - name: Build slicer
+        shell: pwsh
+        env:
+          WindowsSdkDir: 'C:\Program Files (x86)\Windows Kits\10\'
+          WindowsSDKVersion: '10.0.26100.0\'
+        run: |
+          .\build_release_vs2022.bat slicer
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path build\src\Release\Snapmaker_Orca.exe)) { Write-Error "Snapmaker_Orca.exe was not built"; exit 1 }
+
+      - name: Create installer
+        working-directory: ${{ github.workspace }}/build
+        run: cpack -G NSIS
+
+      - name: Pack portable zip
+        working-directory: ${{ github.workspace }}/build
+        shell: cmd
+        run: '"C:/Program Files/7-Zip/7z.exe" a -tzip Snapmaker_Orca_Windows_${{ env.ver }}_metric-sliced_portable.zip ${{ github.workspace }}/build/Snapmaker_Orca'
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Snapmaker_Orca_Windows_${{ env.ver }}_metric-sliced_installer
+          path: ${{ github.workspace }}/build/Snapmaker_Orca*.exe
+          if-no-files-found: error
+
+      - name: Upload portable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Snapmaker_Orca_Windows_${{ env.ver }}_metric-sliced_portable
+          path: ${{ github.workspace }}/build/*_portable.zip
+          if-no-files-found: error
+
+      - name: Publish pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: metric-sliced-${{ env.ver }}-build${{ github.run_number }}
+          name: Snapmaker Orca ${{ env.ver }} (metric sliced results) build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          body: |
+            Snapmaker Orca ${{ env.ver }} with one change: with Units set to Imperial, sizes and scaling stay in inches, but filament used after slicing is shown in meters and grams.
+            Unsigned build from this fork's GitHub Actions.
+          files: |
+            build/Snapmaker_Orca*.exe
+            build/*_portable.zip
